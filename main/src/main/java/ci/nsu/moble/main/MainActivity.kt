@@ -4,100 +4,109 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material3.Button
-import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import ci.nsu.moble.main.ui.theme.PracticeTheme
+import androidx.navigation.compose.*
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
         setContent {
-            PracticeTheme {
-                MainScreenActivity()
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun MainScreenActivity() {
-    var text by remember { mutableStateOf("") }
-    val context = LocalContext.current
-
-    Scaffold(
-        topBar = {
-            CenterAlignedTopAppBar(
-                title = { Text("Ввод текста") },
-                navigationIcon = {
-                    IconButton(onClick = {
-                        (context as? ComponentActivity)?.finish()
-                    }) {
-                        Icon(
-                            imageVector = Icons.Default.ArrowBack,
-                            contentDescription = "Назад"
-                        )
-                    }
+            MainScreen(
+                openSecondActivity = {
+                    val intent = Intent(this, SecondActivity::class.java)
+                    intent.putExtra("message", "Второй экран")
+                    startActivity(intent)
                 }
             )
         }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(innerPadding).padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+    }
+}
+
+sealed class BottomItem(val route: String, val title: String) {
+    object Home : BottomItem("home", "Главная")
+    object Profile : BottomItem("profile", "Профиль")
+    object Settings : BottomItem("settings", "Настройки")
+}
+
+@Composable
+fun MainScreen(openSecondActivity: () -> Unit) {
+    val navController = rememberNavController()
+
+    val items = listOf(
+        BottomItem.Home,
+        BottomItem.Profile,
+        BottomItem.Settings
+    )
+
+    Scaffold(
+        bottomBar = {
+            NavigationBar {
+                val currentRoute =
+                    navController.currentBackStackEntryAsState().value?.destination?.route
+
+                items.forEach { item ->
+                    NavigationBarItem(
+                        selected = currentRoute == item.route,
+                        onClick = {
+                            navController.navigate(item.route) {
+                                popUpTo(navController.graph.startDestinationId)
+                                launchSingleTop = true
+                            }
+                        },
+                        icon = {},
+                        label = { Text(item.title) }
+                    )
+                }
+            }
+        }
+    ) { padding ->
+        NavHost(
+            navController = navController,
+            startDestination = BottomItem.Home.route,
+            modifier = Modifier.padding(padding)
         ) {
-            Text("Введите текст для передачи")
-
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
-                label = { Text("Текст") },
-                placeholder = { Text("Например: Privet") },
-                modifier = Modifier.padding(vertical = 8.dp)
-            )
-
-            Button(
-                onClick = {
-                    val intent = Intent(context, SecondActivity::class.java)
-                    intent.putExtra("EXTRA_TEXT", text)
-                    context.startActivity(intent)
-                    (context as? ComponentActivity)?.finish()
-                },
-                modifier = Modifier.padding(top = 16.dp)
-            ) {
-                Text("Открыть SecondActivity")
+            composable(BottomItem.Home.route) {
+                HomeScreen(openSecondActivity)
+            }
+            composable(BottomItem.Profile.route) {
+                SimpleScreen("Экран профиля")
+            }
+            composable(BottomItem.Settings.route) {
+                SimpleScreen("Экран настроек")
             }
         }
     }
 }
 
-@Preview(showBackground = true)
 @Composable
-fun GreetingPreview() {
-    PracticeTheme {
-        MainScreenActivity()
+fun HomeScreen(openSecondActivity: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text("Главный экран")
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Button(onClick = openSecondActivity) {
+            Text("Перейти во вторую Activity")
+        }
+    }
+}
+
+@Composable
+fun SimpleScreen(text: String) {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text)
     }
 }
